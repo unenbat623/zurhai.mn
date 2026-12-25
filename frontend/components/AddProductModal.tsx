@@ -2,12 +2,13 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Sparkles, Image as ImageIcon, CreditCard, Loader2 } from 'lucide-react';
+import { adminPassword } from '../lib/api';
 import { generateProductDescription } from '../services/geminiService';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (name: string, description: string, image: string, price: number) => void;
+  onAdd: (name: string, description: string, image: string, price: number) => Promise<void>;
 }
 
 export default function AddProductModal({ isOpen, onClose, onAdd }: Props) {
@@ -16,28 +17,43 @@ export default function AddProductModal({ isOpen, onClose, onAdd }: Props) {
   const [imageUrl, setImageUrl] = useState('');
   const [price, setPrice] = useState(25);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [password, setPassword] = useState(adminPassword.get);
+  const [error, setError] = useState('');
 
   const handleGenerate = async () => {
     if (!name) return;
     setIsGenerating(true);
+    setError('');
+    adminPassword.set(password);
     try {
       const desc = await generateProductDescription(name);
       setDescription(desc);
-    } catch (error) {
-      console.error(error);
+    } catch (e: any) {
+      setError(e.message);
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name) return;
     
     // Generate placeholder if no image URL is provided
     const finalImageUrl = imageUrl.trim() || `https://picsum.photos/seed/${encodeURIComponent(name)}/400/500`;
     
-    onAdd(name, description, finalImageUrl, price);
+    setIsSaving(true);
+    setError('');
+    adminPassword.set(password);
+    try {
+      await onAdd(name, description, finalImageUrl, price);
+    } catch (e: any) {
+      setError(e.message);
+      return;
+    } finally {
+      setIsSaving(false);
+    }
     setName('');
     setDescription('');
     setImageUrl('');
@@ -101,7 +117,7 @@ export default function AddProductModal({ isOpen, onClose, onAdd }: Props) {
                       <button
                         type="button"
                         onClick={handleGenerate}
-                        disabled={!name || isGenerating}
+                        disabled={!name || !password || isGenerating}
                         className="absolute bottom-4 right-4 flex items-center gap-2 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 px-3 py-1.5 rounded-lg border border-indigo-500/30 transition-all disabled:opacity-50"
                       >
                         {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
@@ -150,6 +166,8 @@ export default function AddProductModal({ isOpen, onClose, onAdd }: Props) {
                     <label className="block text-[10px] uppercase tracking-[0.3em] text-slate-500 mb-3 font-mono font-bold">Үнэ (USD)</label>
                     <input
                       type="number"
+                      min="0.5"
+                      step="0.01"
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-3 focus:outline-none focus:border-indigo-500/50 transition-colors text-white"
                       value={price}
                       onChange={(e) => setPrice(Number(e.target.value))}
@@ -168,10 +186,24 @@ export default function AddProductModal({ isOpen, onClose, onAdd }: Props) {
                 </div>
               </div>
 
+              <div>
+                <label htmlFor="admin-password" className="block text-[10px] uppercase tracking-[0.3em] text-slate-500 mb-3 font-mono font-bold">Админ нууц үг</label>
+                <input
+                  id="admin-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-3 focus:outline-none focus:border-indigo-500/50 transition-colors text-white"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                {error && <p role="alert" className="mt-3 text-sm text-rose-400">{error}</p>}
+              </div>
+
               <div className="flex gap-4 pt-4">
                 <button
                   type="submit"
-                  disabled={!name}
+                  disabled={!name || isSaving}
                   className="flex-1 bg-white text-black hover:bg-astra-gold font-bold py-4 rounded-xl transition-all active:scale-95 uppercase tracking-widest text-[11px] disabled:opacity-50"
                 >
                   Бүтээгдэхүүн нэмэх

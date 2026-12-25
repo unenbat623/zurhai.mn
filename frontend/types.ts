@@ -76,13 +76,6 @@ export interface CompatibilityResult {
   summary: string;
   strengths: string[];
   challenges: CompatibilityChallenge[];
-  breakdown: {
-    communication: number;
-    passion: number;
-    emotional: number;
-    values: number;
-    trust: number;
-  };
 }
 
 export interface TarotCard {
@@ -123,7 +116,5 @@ export interface NumerologyData {
   destinyNumber: number;
   destinyMeaning: string;
   traits: string[];
-  cosmicAdvice: string;
-  soulUrgeNumber: number;
-  soulUrgeMeaning: string;
+  cosmicAdvise: string;
 }

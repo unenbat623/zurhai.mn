@@ -65,23 +65,7 @@ export default function SubscriptionModal({ isOpen, onClose, onUpgrade }: Props)
 
                 <div className="mt-12 space-y-4 relative z-10">
                   <button 
-                    onClick={async () => {
-                      try {
-                        const response = await fetch('/api/create-checkout-session', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                        });
-                        const data = await response.json();
-                        if (data.url) {
-                          window.location.href = data.url;
-                        } else {
-                          alert('Төлбөрийн систем түр саатлаа. Дараа дахин оролдоно уу.');
-                        }
-                      } catch (e) {
-                         console.error(e);
-                         alert('Алдаа гарлаа.');
-                      }
-                    }}
+                    onClick={onUpgrade}
                     className="w-full bg-indigo-600 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 hover:bg-indigo-500 transition-all active:scale-95 shadow-lg shadow-indigo-600/20 uppercase tracking-widest text-xs"
                   >
                     <CreditCard size={18} />

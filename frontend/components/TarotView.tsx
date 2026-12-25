@@ -4,7 +4,6 @@ import { Sparkles, RefreshCw } from 'lucide-react';
 import { TarotCard } from '../types';
 import { getTarotReading } from '../services/geminiService';
 
-import { toast } from '../lib/toast';
 
 export default function TarotView() {
   const [card, setCard] = useState<TarotCard | null>(null);
@@ -21,13 +20,8 @@ export default function TarotView() {
       setCard(data);
       setTimeout(() => setIsFlipped(true), 600); // Wait for card deal animation
     } catch (e: any) {
-      console.error(e);
-      if (e.message === 'QUOTA_EXCEEDED') {
-        setError('QUOTA_EXCEEDED');
-      } else {
-        toast.error('Карт сугалахад алдаа гарлаа. Ододтой холбогдож чадсангүй. Та түр хүлээгээд дахин оролдоно уу.');
-        setError('GENERIC_ERROR');
-      }
+      setCard(null);
+      setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -41,16 +35,16 @@ export default function TarotView() {
       </div>
 
       <div className="flex flex-col items-center gap-12">
-        {error === 'QUOTA_EXCEEDED' || error === 'GENERIC_ERROR' ? (
+        {error ? (
           <div className="text-center py-12 glass-card border-indigo-500/30 bg-indigo-500/5 w-full">
             <Sparkles size={48} className="mx-auto text-astra-gold mb-6 animate-pulse" />
             <h3 className="text-2xl font-serif text-white mb-4 italic">
-              {error === 'QUOTA_EXCEEDED' ? 'Сансрын энерги цэнэг авч байна' : 'Ододтой холбогдоход саатал гарлаа'}
+              {error === 'QUOTA_EXCEEDED' ? 'Сансрын энерги цэнэг авч байна' : 'Карт сугалж чадсангүй'}
             </h3>
             <p className="text-slate-500 mb-8 max-w-md mx-auto text-sm">
               {error === 'QUOTA_EXCEEDED' 
                 ? 'Тарот энергийн урсгал түр хугацаанд саатлаа. Одод дахин нэгдэх хүртэл хүлээгээд үзээрэй.' 
-                : 'Одод болон гариг эрхэсийн байрлал тогтворгүй байна. Түр хүлээгээд дахин оролдоно уу.'}
+                : error}
             </p>
             <button 
               onClick={pullCard}

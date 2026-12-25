@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
 import { ShoppingBag, Plus, Sparkles, CreditCard, Loader2, GripVertical, Trash2 } from 'lucide-react';
+import { adminPassword, api } from '../lib/api';
 import { ShopProduct } from '../types';
 import AddProductModal from './AddProductModal';
 
@@ -10,73 +11,53 @@ interface Props {
   isLoading: boolean;
 }
 
-const INITIAL_PRODUCTS: ShopProduct[] = [
-  {
-    id: 'p1',
-    name: 'Сансрын Болор',
-    description: 'Эерэг энергийг өөртөө татаж, сөрөг нөлөөллөөс хамгаалах цэвэр байгалийн болор.',
-    price: 49,
-    imageUrl: 'https://picsum.photos/seed/crystal/400/500'
-  },
-  {
-    id: 'p2',
-    name: 'Тэнгэрийн Хүрд',
-    description: 'Ордуудын байршил болон гариг эрхсийн нөлөөг тайлбарласан тусгай зураглал.',
-    price: 29,
-    imageUrl: 'https://picsum.photos/seed/zodiac/400/500'
-  }
-];
+const ORDER_KEY = 'astra_product_order';
+
+// Dragging only changes the order this visitor sees.
+function inSavedOrder(products: ShopProduct[]) {
+  let order: string[] = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
+    if (Array.isArray(saved)) order = saved;
+  } catch { /* fall back to the shop's own order */ }
+  return [...products].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
 
 export default function ShopView({ onPurchase, isLoading }: Props) {
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() => !!adminPassword.get());
+  const [error, setError] = useState('');
 
-  // Load from local storage on mount
   useEffect(() => {
-    const saved = localStorage.getItem('astra_products');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setProducts(parsed);
-        } else {
-          setProducts(INITIAL_PRODUCTS);
-        }
-      } catch (e) {
-        setProducts(INITIAL_PRODUCTS);
-      }
-    } else {
-      setProducts(INITIAL_PRODUCTS);
-    }
-    setIsInitialized(true);
+    api<ShopProduct[]>('/products')
+      .then(result => setProducts(inSavedOrder(result)))
+      .catch(e => setError(e.message));
   }, []);
-
-  // Persist to local storage whenever products list changes
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('astra_products', JSON.stringify(products));
-    }
-  }, [products, isInitialized]);
 
   const handleReorder = (newOrder: ShopProduct[]) => {
     setProducts(newOrder);
+    localStorage.setItem(ORDER_KEY, JSON.stringify(newOrder.map(product => product.id)));
   };
 
-  const handleAddProduct = (name: string, description: string, image: string, price: number) => {
-    const newProduct: ShopProduct = {
-      id: `p-${Date.now()}`,
-      name,
-      description,
-      imageUrl: image,
-      price
-    };
-    setProducts(prev => [newProduct, ...prev]);
-    setIsModalOpen(false);
+  const handleAddProduct = async (name: string, description: string, imageUrl: string, price: number) => {
+    try {
+      const product = await api<ShopProduct>('/products', { method: 'POST', body: { name, description, imageUrl, price }, admin: true });
+      setProducts(prev => [product, ...prev]);
+      setIsModalOpen(false);
+    } finally {
+      setIsAdmin(!!adminPassword.get());
+    }
   };
 
-  const handleDeleteProduct = (id: string) => {
-    setProducts(prev => prev.filter(p => p.id !== id));
+  const handleDeleteProduct = async (id: string) => {
+    try {
+      await api(`/products/${encodeURIComponent(id)}`, { method: 'DELETE', admin: true });
+      setProducts(prev => prev.filter(p => p.id !== id));
+    } catch (e: any) {
+      setIsAdmin(!!adminPassword.get());
+      alert(e.message);
+    }
   };
 
   return (
@@ -95,6 +76,8 @@ export default function ShopView({ onPurchase, isLoading }: Props) {
           Бараа нэмэх
         </button>
       </div>
+
+      {error && <p role="alert" className="mb-8 text-center text-sm text-rose-400">{error}</p>}
 
       <Reorder.Group 
         axis="y" 
@@ -129,7 +112,7 @@ export default function ShopView({ onPurchase, isLoading }: Props) {
                   <div className="p-2 bg-black/40 backdrop-blur-md rounded-lg border border-white/10">
                     <GripVertical size={16} className="text-slate-400" />
                   </div>
-                  <button 
+                  {isAdmin && <button 
                     onClick={(e) => {
                       e.stopPropagation();
                       handleDeleteProduct(product.id);
@@ -138,7 +121,7 @@ export default function ShopView({ onPurchase, isLoading }: Props) {
                     title="Устгах"
                   >
                     <Trash2 size={16} />
-                  </button>
+                  </button>}
                 </div>
 
                 <div className="absolute top-4 right-4 bg-indigo-600 text-white px-4 py-2 rounded-full font-bold text-xs shadow-lg shadow-indigo-600/30">

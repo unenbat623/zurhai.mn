@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { BirthChartInterpretation, HoroscopeData, ShopProduct, UserProfile, ZodiacSign } from '../types';
 import type { ActiveTab, AppUser, InfoModalState } from '../frontendTypes';
+import { api } from '../lib/api';
 
 const PROFILE_KEY = 'astra_profile';
 const USERS_KEY = 'astra_users';
-const PREMIUM_KEY = 'astra_premium';
+const SESSION_KEY = 'astra_checkout_session';
 const THEME_KEY = 'astra_theme';
 const ONBOARDING_KEY = 'astra_onboarding_shown';
 const ACTIVE_TABS: ActiveTab[] = ['horoscope', 'chart', 'numerology', 'compatibility', 'tarot', 'shop', 'admin'];
@@ -38,7 +39,6 @@ export function useAstraApp() {
       void generateChart(profile);
     }
 
-    setIsPremium(localStorage.getItem(PREMIUM_KEY) === 'true');
     applyTheme((localStorage.getItem(THEME_KEY) as 'light' | 'dark' | null) || 'dark');
 
     const query = new URLSearchParams(window.location.search);
@@ -50,16 +50,32 @@ export function useAstraApp() {
       setActiveTab(tab);
     }
 
-    if (query.get('session_id')) {
-      setIsPremium(true);
-      localStorage.setItem(PREMIUM_KEY, 'true');
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
+    const returnedFrom = query.get('session_id');
+    if (returnedFrom || query.get('payment')) window.history.replaceState({}, document.title, window.location.pathname);
+    void confirmPayment(returnedFrom);
   }, []);
 
   useEffect(() => {
     if (selectedSign) void loadHoroscope(selectedSign);
   }, [selectedSign]);
+
+  // Only Stripe decides what was paid; the address bar and this browser's storage do not.
+  const confirmPayment = async (returnedFrom: string | null) => {
+    const sessionId = returnedFrom || localStorage.getItem(SESSION_KEY);
+    if (!sessionId) return;
+    try {
+      const result = await api<{ mode: string; paid: boolean; premium: boolean }>(`/checkout-session?session_id=${encodeURIComponent(sessionId)}`);
+      if (result.premium) {
+        localStorage.setItem(SESSION_KEY, sessionId);
+        setIsPremium(true);
+      }
+      if (returnedFrom) {
+        alert(result.premium ? 'Astra Plus идэвхжлээ.' : result.paid ? 'Төлбөр амжилттай төлөгдлөө.' : 'Төлбөр хийгдээгүй байна.');
+      }
+    } catch (err) {
+      if (returnedFrom) alert(`Төлбөрийг шалгаж чадсангүй. ${errorMessage(err)}`);
+    }
+  };
 
   const applyTheme = (nextTheme: 'light' | 'dark') => {
     setTheme(nextTheme);
@@ -79,9 +95,9 @@ export function useAstraApp() {
     try {
       const { fetchDailyHoroscope } = await import('../services/geminiService');
       setHoroscope(await fetchDailyHoroscope(sign, chartInterpretation || undefined));
-    } catch (e: any) {
-      console.error(e);
-      if (e.message === 'QUOTA_EXCEEDED') setError('QUOTA_EXCEEDED');
+    } catch (e) {
+      setHoroscope(null);
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -94,9 +110,9 @@ export function useAstraApp() {
       const { interpretBirthChart } = await import('../services/geminiService');
       const result = await interpretBirthChart(profile.name, profile.birthDate, profile.birthTime, profile.birthLocation);
       setChartInterpretation(result);
-    } catch (e: any) {
-      console.error(e);
-      if (e.message === 'QUOTA_EXCEEDED') setError('QUOTA_EXCEEDED');
+    } catch (e) {
+      setChartInterpretation(null);
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -178,21 +194,10 @@ export function useAstraApp() {
   const handlePurchase = async (product: ShopProduct) => {
     setPurchaseLoading(true);
     try {
-      const response = await fetch('/api/create-checkout-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: product.name,
-          description: product.description,
-          amount: Math.round(product.price * 100),
-        }),
-      });
-      const session = await response.json();
-      if (session.url) window.location.href = session.url;
-      else alert('Худалдан авалт амжилттай бүртгэгдлээ.');
+      const session = await api<{ url: string }>('/create-checkout-session', { method: 'POST', body: { product_id: product.id } });
+      window.location.href = session.url;
     } catch (err) {
-      console.error(err);
-      alert('Худалдан авалт local горимоор амжилттай бүртгэгдлээ.');
+      alert(errorMessage(err));
     } finally {
       setPurchaseLoading(false);
     }
@@ -204,10 +209,13 @@ export function useAstraApp() {
     if (userProfile) void generateChart(userProfile);
   };
 
-  const upgradeToPremium = () => {
-    setIsPremium(true);
-    localStorage.setItem(PREMIUM_KEY, 'true');
-    setSubModalOpen(false);
+  const upgradeToPremium = async () => {
+    try {
+      const session = await api<{ url: string }>('/create-checkout-session', { method: 'POST', body: {} });
+      window.location.href = session.url;
+    } catch (err) {
+      alert(errorMessage(err));
+    }
   };
 
   const startProfileFromOnboarding = () => {
@@ -257,6 +265,8 @@ export function useAstraApp() {
     },
   };
 }
+
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Алдаа гарлаа. Дахин оролдоно уу.');
 
 function readUsers() {
   try {

@@ -26,10 +26,8 @@ export default function CompatibilityView() {
         setGeneralResult(data);
       }
     } catch (e: any) {
-      console.error(e);
-      if (e.message === 'QUOTA_EXCEEDED') {
-        setError('QUOTA_EXCEEDED');
-      }
+      (mode === 'daily' ? setDailyResult : setGeneralResult)(null);
+      setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -88,11 +86,11 @@ export default function CompatibilityView() {
       </div>
 
       <div aria-live="polite" aria-atomic="true">
-        {error === 'QUOTA_EXCEEDED' && (
+        {error && (
           <div className="text-center py-24 glass-card border-indigo-500/30 bg-indigo-500/5">
             <Sparkles size={48} className="mx-auto text-astra-gold mb-6 animate-pulse" />
-            <h3 className="text-2xl font-serif text-white mb-4 italic">Сансрын энерги цэнэг авч байна</h3>
-            <p className="text-slate-500 mb-8 max-w-md mx-auto text-sm">Тохирооны шинжилгээний энерги түр хугацаанд саатлаа. Одод дахин нэгдэх хүртэл хүлээгээд дахин оролдоно уу.</p>
+            <h3 className="text-2xl font-serif text-white mb-4 italic">{error === 'QUOTA_EXCEEDED' ? 'Сансрын энерги цэнэг авч байна' : 'Тайлал гаргаж чадсангүй'}</h3>
+            <p className="text-slate-500 mb-8 max-w-md mx-auto text-sm">{error === 'QUOTA_EXCEEDED' ? 'Тохирооны шинжилгээний энерги түр хугацаанд саатлаа. Одод дахин нэгдэх хүртэл хүлээгээд дахин оролдоно уу.' : error}</p>
             <button 
               onClick={handleCalculate}
               className="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all shadow-lg shadow-indigo-600/20"

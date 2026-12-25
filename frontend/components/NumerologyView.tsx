@@ -65,10 +65,8 @@ export default function NumerologyView({ userProfile }: Props) {
       const result = await fetchNumerology(name, date);
       setData(result);
     } catch (err: any) {
-      console.error(err);
-      if (err.message === 'QUOTA_EXCEEDED') {
-        setError('QUOTA_EXCEEDED');
-      }
+      setData(null);
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -84,12 +82,12 @@ export default function NumerologyView({ userProfile }: Props) {
     );
   }
 
-  if (error === 'QUOTA_EXCEEDED') {
+  if (error) {
     return (
       <div className="text-center py-24 glass-card border-indigo-500/30 bg-indigo-500/5 max-w-2xl mx-auto">
         <Sparkles size={48} className="mx-auto text-astra-gold mb-6 animate-pulse" />
-        <h3 className="text-2xl font-serif text-white mb-4 italic">Сансрын энерги цэнэг авч байна</h3>
-        <p className="text-slate-500 mb-8 max-w-md mx-auto">Тоон зурхайн энерги түр хугацаанд саатлаа. Оддын энерги дахин боловсруулагдах хүртэл хүлээгээд дахин оролдоно уу.</p>
+        <h3 className="text-2xl font-serif text-white mb-4 italic">{error === 'QUOTA_EXCEEDED' ? 'Сансрын энерги цэнэг авч байна' : 'Тайлал гаргаж чадсангүй'}</h3>
+        <p className="text-slate-500 mb-8 max-w-md mx-auto">{error === 'QUOTA_EXCEEDED' ? 'Тоон зурхайн энерги түр хугацаанд саатлаа. Оддын энерги дахин боловсруулагдах хүртэл хүлээгээд дахин оролдоно уу.' : error}</p>
         <button 
           onClick={() => loadNumerology(userProfile.name, userProfile.birthDate)}
           className="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all shadow-lg shadow-indigo-600/20"

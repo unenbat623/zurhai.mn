@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // One Worker serves the built frontend and the API, so the browser only talks to its own origin.
+  "name": "zurhai",
+  "account_id": "443e287f504a7a5e3157e2e63a6e98c3",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Replace database_id with the id printed by `wrangler d1 create zurhai`.
+  "d1_databases": [{ "binding": "DB", "database_name": "zurhai", "database_id": "1578355e-f05f-4537-bf90-1d7d442d9d4c" }],
+  // Per IP address per minute.
+  "ratelimits": [
+    { "name": "AI_LIMIT", "namespace_id": "3381", "simple": { "limit": 15, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "3382", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "vars": {
+    "SITE_URL": "https://zurhai.batbaatarunenbat20.workers.dev",
+    "GEMINI_MODEL": "gemini-3-flash-preview",
+    // Gemini calls a day for all visitors together, to bound the bill.
+    "AI_DAILY_LIMIT": "500"
+  },
+  // Secrets: GEMINI_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, ADMIN_PASSWORD.
+  "observability": { "enabled": true }
+}

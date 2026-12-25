@@ -1,6 +1,7 @@
 import { ChevronRight, Moon } from 'lucide-react';
 import { SERVICE_LINKS, WORLD_LINKS } from '../constants';
 import type { ActiveTab, InfoModalState } from '../frontendTypes';
+import { api } from '../lib/api';
 
 interface Props {
   onOpenInfo: (state: InfoModalState) => void;
@@ -47,14 +48,20 @@ export default function AppFooter({ onOpenInfo, onSetTab }: Props) {
         <div className="text-center md:text-right">
           <p className="mb-4 text-[10px] uppercase tracking-[0.2em] text-white/20">Тэнгэрийн үйл явдалд бүртгүүлэх</p>
           <form
-            onSubmit={event => {
+            onSubmit={async event => {
               event.preventDefault();
-              alert('Бүртгэл амжилттай!');
-              (event.target as HTMLFormElement).reset();
+              const form = event.currentTarget;
+              try {
+                await api('/subscribe', { method: 'POST', body: { email: new FormData(form).get('email') } });
+                form.reset();
+                alert('Бүртгэл амжилттай!');
+              } catch (error) {
+                alert((error as Error).message);
+              }
             }}
             className="flex gap-2"
           >
-            <input type="email" required placeholder="Таны имэйл" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs focus:border-astra-gold/30 focus:outline-none" />
+            <input type="email" name="email" required placeholder="Таны имэйл" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs focus:border-astra-gold/30 focus:outline-none" />
             <button type="submit" className="rounded-full bg-white p-2 text-black transition-colors hover:bg-astra-gold">
               <ChevronRight size={16} />
             </button>
